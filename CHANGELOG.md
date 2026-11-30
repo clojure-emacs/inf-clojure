@@ -2,8 +2,6 @@
 
 ## master (unreleased)
 
-- [#226](https://github.com/clojure-emacs/inf-clojure/issues/226): Fix duplicate prompts appearing in REPL.
-
 ## 3.4.0 (2026-02-27)
 
 ### New features

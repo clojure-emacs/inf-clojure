@@ -702,12 +702,11 @@ correctly even if `this-command'/`last-command' has changed."
   ;; Detect the start of output from a programmatic inf-clojure command.
   (when (and (not inf-clojure--filtering-output)
              (let ((cmd (or this-command last-command)))
-               (and cmd (or (string-prefix-p "inf-clojure-" (symbol-name cmd))
-                            (string-prefix-p "comint-" (symbol-name cmd))))))
+               (and cmd (string-prefix-p "inf-clojure-" (symbol-name cmd)))))
     (setq inf-clojure--filtering-output t)
     (setq inf-clojure--output-pending-newline t))
   (if (not inf-clojure--filtering-output)
-      (replace-regexp-in-string inf-clojure-prompt "" str)
+      str
     ;; Stop filtering once a prompt appears (end of response).
     (when (string-match inf-clojure-prompt str)
       (setq inf-clojure--filtering-output nil))
