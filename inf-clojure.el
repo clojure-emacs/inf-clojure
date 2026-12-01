@@ -504,8 +504,8 @@ Should be a symbol that is a key in `inf-clojure-repl-features'."
 (defun inf-clojure--sanitize-command (command &optional inhibit-trailing-newline)
   "Sanitize COMMAND for sending it to a process.
 Also adds a final newline at the end of the form unless inhibited via
-the optional parameter. Return an empty string if the sanitized command
-is empty."
+the INHIBIT-TRAILING-NEWLINE.  Return an empty string if the sanitized
+command is empty."
   (let ((sanitized (string-trim-right command)))
     (if (string-blank-p sanitized)
         ""
