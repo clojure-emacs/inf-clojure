@@ -501,15 +501,17 @@ Should be a symbol that is a key in `inf-clojure-repl-features'."
 (defvar inf-clojure-custom-repl-name nil
   "A string to be used as the repl buffer name.")
 
-(defun inf-clojure--sanitize-command (command)
+(defun inf-clojure--sanitize-command (command &optional inhibit-trailing-newline)
   "Sanitize COMMAND for sending it to a process.
-An example of things that this function does is to add a final
-newline at the end of the form.  Return an empty string if the
-sanitized command is empty."
+Also adds a final newline at the end of the form unless inhibited via
+the optional parameter. Return an empty string if the sanitized command
+is empty."
   (let ((sanitized (string-trim-right command)))
     (if (string-blank-p sanitized)
         ""
-      (concat sanitized "\n"))))
+      (if inhibit-trailing-newline
+          sanitized
+          (concat sanitized "\n")))))
 
 (defun inf-clojure--send-string (proc string)
   "A custom `comint-input-sender` / `comint-send-string`.
@@ -1307,7 +1309,7 @@ in the results buffer.  If END-REGEXP is nil, the result string
 will end at (point-max) in the results buffer.  It cuts out the
 output from and including the `inf-clojure-prompt`."
   (let ((redirect-buffer-name inf-clojure--redirect-buffer-name)
-        (sanitized-command (string-trim (inf-clojure--sanitize-command command))))
+        (sanitized-command (inf-clojure--sanitize-command command t)))
     (when (not (string-empty-p sanitized-command))
       (inf-clojure--log-string command "----CMD->")
       (with-current-buffer (inf-clojure--get-redirect-buffer)
