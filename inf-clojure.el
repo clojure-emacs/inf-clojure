@@ -88,7 +88,7 @@ Keys in OVERRIDES take precedence over those in BASE."
   '((load . "(clojure.core/load-file \"%s\")")
     (doc . "(clojure.repl/doc %s)")
     (source . "(clojure.repl/source %s)")
-    (arglists . "(try (-> '%s clojure.core/resolve clojure.core/meta :arglists) (catch Throwable e nil))")
+    (arglists . "(try (-> \"%s\" clojure.core/read-string clojure.core/resolve clojure.core/meta :arglists) (catch Throwable e nil))")
     (apropos . "(doseq [var (sort (clojure.repl/apropos \"%s\"))] (println (str var)))")
     (ns-vars . "(clojure.repl/dir %s)")
     (set-ns . "(clojure.core/in-ns '%s)")
@@ -151,7 +151,7 @@ via `inf-clojure--merge-repl-features'.")
     (clojure-clr . ,(inf-clojure--merge-repl-features
                      inf-clojure--clojure-repl-base-features
                      '((arglists .
-                                 "(try (-> '%s clojure.core/resolve clojure.core/meta :arglists) (catch Exception e nil))"))))))
+                                 "(try (-> \"%s\" clojure.core/read-string clojure.core/resolve clojure.core/meta :arglists) (catch Exception e nil))"))))))
 
 
 (defvar-local inf-clojure-repl-type nil
@@ -1369,11 +1369,15 @@ for evaluation, therefore FORM should not include it."
 ;;;; Commands
 ;;;; ========
 
+(defun inf-clojure--escape-string (string)
+  "Escape STRING for interpolation into a Clojure string literal."
+  (replace-regexp-in-string "[\\\"]" "\\\\\\&" string))
+
 (defun inf-clojure-arglists (fn)
   "Send a query to the inferior Clojure for the arglists for function FN."
   (when-let* ((proc (inf-clojure-proc 'no-error))
               (arglists-form (inf-clojure-get-feature proc 'arglists)))
-    (thread-first (format arglists-form fn)
+    (thread-first (format arglists-form (inf-clojure--escape-string fn))
                   (inf-clojure--process-response proc "(" ")")
                   (inf-clojure--some))))
 
@@ -1387,7 +1391,8 @@ for a symbol name."
                  (car (inf-clojure-symprompt "Arglists" (inf-clojure-fn-called-at-pt)))
                (inf-clojure-fn-called-at-pt)))
          (arglists-form (inf-clojure-get-feature proc 'arglists)))
-    (inf-clojure--send-string proc (format arglists-form fn))))
+    (inf-clojure--send-string
+     proc (format arglists-form (inf-clojure--escape-string (format "%s" fn))))))
 
 (defun inf-clojure-show-ns-vars (prompt-for-ns)
   "Send a query to the inferior Clojure for the public vars in NS.

@@ -186,6 +186,12 @@ is a string\")
     (dolist (type (mapcar #'car (append inf-clojure-startup-forms
                                         inf-clojure-socket-repl-startup-forms)))
       (expect (alist-get type inf-clojure-repl-features) :not :to-be nil)))
+  (it "passes the symbol to the JVM arglists forms as a string"
+    ;; A quoted symbol would let a half-typed one like str/ break the reader
+    ;; before the try form gets a chance to catch anything.
+    (dolist (repl-type '(clojure clojure-clr babashka))
+      (expect (format (inf-clojure--get-feature repl-type 'arglists nil) "str/")
+              :to-match "\"str/\" clojure.core/read-string")))
   (it "shares arglists across JVM REPL types"
     (let ((clj-arglists (inf-clojure--get-feature 'clojure 'arglists nil))
           (bb-arglists (inf-clojure--get-feature 'babashka 'arglists nil)))
@@ -268,6 +274,14 @@ is a string\")
   (it "returns unchanged string when no subprompts"
     (expect (inf-clojure-remove-subprompts "hello world")
             :to-equal "hello world")))
+
+(describe "inf-clojure--escape-string"
+  (it "leaves ordinary symbols alone"
+    (expect (inf-clojure--escape-string "clojure.string/join")
+            :to-equal "clojure.string/join"))
+  (it "escapes backslashes and double quotes"
+    (expect (inf-clojure--escape-string "\\a\"b")
+            :to-equal "\\\\a\\\"b")))
 
 (describe "inf-clojure--nil-string-match-p"
   (it "matches the string nil"
