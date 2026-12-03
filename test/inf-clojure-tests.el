@@ -387,6 +387,17 @@ is a string\")
   (it "returns nil for non-list response"
     (expect (inf-clojure-list-completions "42") :to-be nil)))
 
+(describe "completion without a REPL"
+  (it "makes inf-clojure-completion-at-point return nil"
+    (ict-with-assess-buffers
+     ((a (insert "(ma")))
+     (with-current-buffer a
+       (let ((inf-clojure-buffer nil))
+         (expect (inf-clojure-completion-at-point) :to-be nil)))))
+  (it "makes inf-clojure-completions return nil"
+    (let ((inf-clojure-buffer nil))
+      (expect (inf-clojure-completions "ma") :to-be nil))))
+
 (describe "inf-clojure--wrap-for-ns"
   (it "returns code unchanged when inf-clojure-eval-ns-aware is nil"
     (let ((inf-clojure-eval-ns-aware nil))
