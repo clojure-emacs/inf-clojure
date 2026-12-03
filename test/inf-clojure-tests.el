@@ -283,6 +283,58 @@ is a string\")
     (expect (inf-clojure--escape-string "\\a\"b")
             :to-equal "\\\\a\\\"b")))
 
+(describe "inf-clojure--process-response"
+  (it "gives the output back to the REPL when the process doesn't answer"
+    (with-temp-buffer
+      (let ((repl-buffer (current-buffer)))
+        (spy-on 'process-buffer :and-return-value repl-buffer)
+        (spy-on 'comint-redirect-send-command-to-process
+                :and-call-fake
+                (lambda (&rest _)
+                  (with-current-buffer repl-buffer
+                    (setq-local comint-redirect-completed nil))
+                  (with-current-buffer inf-clojure--redirect-buffer-name
+                    (insert "output of a running eval\n"))))
+        (spy-on 'accept-process-output :and-return-value nil)
+        (spy-on 'process-live-p :and-return-value t)
+        (spy-on 'inf-clojure--busy-p :and-return-value nil)
+        (spy-on 'comint-redirect-cleanup
+                :and-call-fake
+                (lambda () (setq-local comint-redirect-completed t)))
+        (spy-on 'comint-output-filter)
+        (expect (inf-clojure--process-response "(+ 1 2)" 'fake-proc) :to-be nil)
+        (expect 'comint-redirect-cleanup :to-have-been-called)
+        (expect 'comint-output-filter
+                :to-have-been-called-with 'fake-proc "output of a running eval\n"))))
+  (it "doesn't send anything while the REPL is busy"
+    (spy-on 'inf-clojure--busy-p :and-return-value t)
+    (spy-on 'comint-redirect-send-command-to-process)
+    (expect (inf-clojure--process-response "(+ 1 2)" 'fake-proc) :to-be nil)
+    (expect 'comint-redirect-send-command-to-process :not :to-have-been-called)))
+
+(describe "inf-clojure--busy-p"
+  :var (pmark)
+  (before-each
+    (spy-on 'process-buffer :and-call-fake (lambda (_) (current-buffer)))
+    (spy-on 'process-mark :and-call-fake (lambda (_) pmark)))
+  (it "is nil when nothing has been sent yet"
+    (with-temp-buffer
+      (insert "user=> ")
+      (setq pmark (point-marker))
+      (expect (inf-clojure--busy-p 'fake-proc) :to-be nil)))
+  (it "is non-nil until a prompt follows the code that was sent"
+    (with-temp-buffer
+      (insert "user=> ")
+      (setq pmark (point-marker))
+      (setq inf-clojure--last-send-marker (copy-marker pmark))
+      (expect (inf-clojure--busy-p 'fake-proc) :to-be-truthy)
+      (insert "still printing")
+      (set-marker pmark (point))
+      (expect (inf-clojure--busy-p 'fake-proc) :to-be-truthy)
+      (insert "\n:done\nuser=> ")
+      (set-marker pmark (point))
+      (expect (inf-clojure--busy-p 'fake-proc) :to-be nil))))
+
 (describe "inf-clojure--nil-string-match-p"
   (it "matches the string nil"
     (expect (inf-clojure--nil-string-match-p "nil") :to-be-truthy))
