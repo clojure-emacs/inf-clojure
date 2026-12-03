@@ -511,6 +511,10 @@ sanitized command is empty."
         ""
       (concat sanitized "\n"))))
 
+(defvar-local inf-clojure--last-send-marker nil
+  "Where the process mark was when code was last sent for evaluation.
+Used by `inf-clojure--busy-p' to tell whether the REPL has answered yet.")
+
 (defun inf-clojure--send-string (proc string)
   "A custom `comint-input-sender` / `comint-send-string`.
 It performs the required side effects on every send for PROC and
@@ -521,6 +525,11 @@ the string for evaluation.  Refer to `comint-simple-send` for
 customizations."
   (let ((sanitized (inf-clojure--sanitize-command string)))
     (inf-clojure--log-string sanitized "----CMD->")
+    (unless (string-empty-p sanitized)
+      (with-current-buffer (process-buffer proc)
+        (if inf-clojure--last-send-marker
+            (set-marker inf-clojure--last-send-marker (process-mark proc))
+          (setq inf-clojure--last-send-marker (copy-marker (process-mark proc))))))
     (comint-send-string proc sanitized)))
 
 (defcustom inf-clojure-prompt "^[^=> \n]+=> *"
@@ -1285,6 +1294,18 @@ are going to match those."
             (length string))
         (or (string-match prompt string) (length string))))
 
+(defun inf-clojure--busy-p (process)
+  "Return non-nil if PROCESS is still evaluating the last code sent to it.
+That's the case until a new prompt shows up in the REPL buffer after
+the point where the code was sent."
+  (with-current-buffer (process-buffer process)
+    (and inf-clojure--last-send-marker
+         (not (save-excursion
+                (goto-char (process-mark process))
+                (forward-line 0)
+                (and (>= (point) inf-clojure--last-send-marker)
+                     (looking-at-p inf-clojure-prompt)))))))
+
 (defun inf-clojure--get-redirect-buffer ()
   "Get the redirection buffer, creating it if necessary.
 
@@ -1305,27 +1326,46 @@ end of the matching END-REGEXP if non-nil.
 If BEG-REGEXP is nil, the result string will start from (point)
 in the results buffer.  If END-REGEXP is nil, the result string
 will end at (point-max) in the results buffer.  It cuts out the
-output from and including the `inf-clojure-prompt`."
+output from and including the `inf-clojure-prompt`.
+Return nil without sending anything if PROCESS is still busy with an
+earlier evaluation, and also if it doesn't answer in time."
   (let ((redirect-buffer-name inf-clojure--redirect-buffer-name)
         (sanitized-command (inf-clojure--sanitize-command command)))
-    (when (not (string-empty-p sanitized-command))
+    (when (and (not (string-empty-p sanitized-command))
+               (not (inf-clojure--busy-p process)))
       (inf-clojure--log-string command "----CMD->")
       (with-current-buffer (inf-clojure--get-redirect-buffer)
         (erase-buffer)
         (comint-redirect-send-command-to-process sanitized-command redirect-buffer-name process nil t))
       ;; Wait for the process to complete
-      (with-current-buffer (process-buffer process)
-        (while (and (null comint-redirect-completed)
-                    (accept-process-output process 1 0 t))
-          (sleep-for 0.01)))
-      ;; Collect the output
-      (with-current-buffer redirect-buffer-name
-        (goto-char (point-min))
-        (let ((buffer-string (buffer-substring-no-properties (point-min) (point-max))))
-          (pcase-let ((`(,beg-pos ,end-pos ,prompt-pos)
-                       (inf-clojure--string-boundaries buffer-string inf-clojure-prompt beg-regexp end-regexp)))
-            (inf-clojure--log-string buffer-string "<-RES----")
-            (substring buffer-string beg-pos (min end-pos prompt-pos))))))))
+      (if (with-current-buffer (process-buffer process)
+            (while (and (null comint-redirect-completed)
+                        (accept-process-output process 1 0 t))
+              (sleep-for 0.01))
+            comint-redirect-completed)
+          ;; Collect the output
+          (with-current-buffer redirect-buffer-name
+            (goto-char (point-min))
+            (let ((buffer-string (buffer-substring-no-properties (point-min) (point-max))))
+              (pcase-let ((`(,beg-pos ,end-pos ,prompt-pos)
+                           (inf-clojure--string-boundaries buffer-string inf-clojure-prompt beg-regexp end-regexp)))
+                (inf-clojure--log-string buffer-string "<-RES----")
+                (substring buffer-string beg-pos (min end-pos prompt-pos)))))
+        (inf-clojure--abort-redirect process)
+        nil))))
+
+(defun inf-clojure--abort-redirect (process)
+  "Stop redirecting the output of PROCESS and give it back to the REPL.
+Whatever the redirect has captured so far belongs to an evaluation
+that was already running, so it's printed in the REPL buffer."
+  (let ((captured (with-current-buffer inf-clojure--redirect-buffer-name
+                    (buffer-string))))
+    (with-current-buffer (process-buffer process)
+      (if (not (process-live-p process))
+          (setq comint-redirect-completed t)
+        (comint-redirect-cleanup)
+        (unless (string-empty-p captured)
+          (comint-output-filter process captured))))))
 
 (defun inf-clojure--nil-string-match-p (string)
   "Return non-nil if STRING represents a nil REPL response."
@@ -1487,12 +1527,13 @@ you might want to use in your customization."
 Under the hood it calls the function
 \\[inf-clojure-completions-fn] passing in the result of
 evaluating the completion feature form at the REPL."
-  (let* ((proc (inf-clojure-proc 'no-error))
-         (completion-form (inf-clojure-get-feature proc 'completion t)))
-    (when (and proc completion-form (not (string-blank-p expr)))
-      (let ((completion-expr (format completion-form (substring-no-properties expr))))
-        (funcall inf-clojure-completions-fn
-                 (inf-clojure--process-response completion-expr proc  "(" ")"))))))
+  (when-let* ((proc (inf-clojure-proc 'no-error))
+              (completion-form (inf-clojure-get-feature proc 'completion t))
+              ((not (string-blank-p expr)))
+              (response (inf-clojure--process-response
+                         (format completion-form (substring-no-properties expr))
+                         proc "(" ")")))
+    (funcall inf-clojure-completions-fn response)))
 
 (defconst inf-clojure-clojure-expr-break-chars "^][ \"'`><,;|&{()@\\^"
   "A list of characters that serve as expression boundaries.
