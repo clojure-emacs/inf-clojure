@@ -182,6 +182,10 @@ is a string\")
     (let ((bb-features (alist-get 'babashka inf-clojure-repl-features))
           (nbb-features (alist-get 'node-babashka inf-clojure-repl-features)))
       (expect bb-features :to-equal nbb-features)))
+  (it "has features for every REPL type a startup form can select"
+    (dolist (type (mapcar #'car (append inf-clojure-startup-forms
+                                        inf-clojure-socket-repl-startup-forms)))
+      (expect (alist-get type inf-clojure-repl-features) :not :to-be nil)))
   (it "shares arglists across JVM REPL types"
     (let ((clj-arglists (inf-clojure--get-feature 'clojure 'arglists nil))
           (bb-arglists (inf-clojure--get-feature 'babashka 'arglists nil)))

@@ -2,6 +2,10 @@
 
 ## master (unreleased)
 
+### Bugs fixed
+
+- [#227](https://github.com/clojure-emacs/inf-clojure/pull/227): Fix every REPL command erroring out in REPLs started via `lein repl` or `boot repl`.
+
 ## 3.4.0 (2026-02-27)
 
 ### New features
