@@ -1568,8 +1568,9 @@ See `inf-clojure-completion-bounds-of-expr-at-point'.")
 (defun inf-clojure-completion-at-point ()
   "Retrieve the list of completions and prompt the user.
 Returns the selected completion or nil."
-  (let ((bounds (inf-clojure-completion-bounds-of-expr-at-point)))
-    (when (and bounds (inf-clojure-get-feature (inf-clojure-proc) 'completion 'no-error))
+  (let ((bounds (inf-clojure-completion-bounds-of-expr-at-point))
+        (proc (inf-clojure-proc 'no-error)))
+    (when (and bounds proc (inf-clojure-get-feature proc 'completion 'no-error))
       (list (car bounds) (cdr bounds)
             (completion-table-with-cache #'inf-clojure-completions)))))
 
