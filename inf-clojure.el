@@ -66,8 +66,8 @@
 (require 'subr-x)
 (require 'project)
 
-(defvar inf-clojure-startup-forms '((lein . "lein repl")
-                                    (boot . "boot repl")
+(defvar inf-clojure-startup-forms '((clojure . "lein repl")
+                                    (clojure . "boot repl")
                                     (clojure . "clojure")
                                     (cljs . "clojure -M -m cljs.main -r")
                                     (clojure-clr . "Clojure.Main")
@@ -913,8 +913,8 @@ EVENT is the event that triggered this function to be called."
           (kill-buffer inf-clojure-socket-buffer))))))
 
 (defvar inf-clojure-socket-repl-startup-forms
-  '((lein . "JVM_OPTS='-Dclojure.server.repl={:port %d :accept clojure.core.server/repl}' lein repl")
-    (boot . "export BOOT_JVM_OPTIONS='-Dclojure.server.repl=\"{:port %d :accept clojure.core.server/repl}\"' boot repl")
+  '((clojure . "JVM_OPTS='-Dclojure.server.repl={:port %d :accept clojure.core.server/repl}' lein repl")
+    (clojure . "export BOOT_JVM_OPTIONS='-Dclojure.server.repl=\"{:port %d :accept clojure.core.server/repl}\"' boot repl")
     (clojure . "clojure -J-Dclojure.server.repl=\"{:port %d :accept clojure.core.server/repl}\"")
     (cljs . "clojure -J-Dclojure.server.repl=\"{:port %d :accept cljs.server.browser/repl}\"")
     (planck . "planck -n %d")
