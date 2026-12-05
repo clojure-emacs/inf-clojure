@@ -762,18 +762,47 @@ to suppress the usage of the target buffer discovery logic."
       (delete-process target-buffer))
     (kill-buffer target-buffer)))
 
+(defvar-local inf-clojure--startup-command nil
+  "The command or endpoint the REPL in this buffer was started with.")
+
+(defvar-local inf-clojure-socket-buffer nil
+  "Used to kill the associated socket buffer when its REPL buffer is killed.")
+
 (defun inf-clojure-restart (&optional buffer)
   "Restart the REPL buffer and its underlying process.
+The new REPL uses the same startup command, REPL type and directory
+as the old one.  With a prefix argument you get asked for the
+startup command again.
 
 You can pass the target BUFFER as an optional parameter
 to suppress the usage of the target buffer discovery logic."
   (interactive)
   (let* ((target-buffer (or buffer (inf-clojure-select-target-repl)))
-         (target-buffer-name (buffer-name target-buffer)))
+         (target-buffer-name (buffer-name target-buffer))
+         (directory (buffer-local-value 'default-directory target-buffer))
+         (repl-type (buffer-local-value 'inf-clojure-repl-type target-buffer))
+         ;; A socket server started by `inf-clojure-socket-repl' dies with
+         ;; its REPL buffer, so there'd be nothing to connect to again.
+         (cmd (unless (or current-prefix-arg
+                          (buffer-local-value 'inf-clojure-socket-buffer target-buffer))
+                (buffer-local-value 'inf-clojure--startup-command target-buffer))))
     ;; TODO: Try to recycle the old buffer instead of killing and recreating it
     (inf-clojure-quit target-buffer)
-    (call-interactively #'inf-clojure)
-    (rename-buffer target-buffer-name)))
+    (with-current-buffer
+        (let ((default-directory directory)
+              ;; Start the REPL under its old name right away.  Otherwise a
+              ;; renamed REPL would get its project's default name, and if
+              ;; another REPL already has that one we'd end up renaming it.
+              (inf-clojure-custom-repl-name
+               (if (string-match "\\`\\*\\(.+\\)\\*\\'" target-buffer-name)
+                   (match-string 1 target-buffer-name)
+                 inf-clojure-custom-repl-name)))
+          (if cmd
+              (let ((inf-clojure-custom-repl-type repl-type))
+                (inf-clojure cmd))
+            (call-interactively #'inf-clojure)))
+      (unless (equal (buffer-name) target-buffer-name)
+        (rename-buffer target-buffer-name)))))
 
 (defun inf-clojure--project-name (dir)
   "Extract a project name from a project DIR.
@@ -852,6 +881,7 @@ process buffer for a list of commands.)"
                               ('clojure-ts-mode clojure-ts-mode-syntax-table)
                               (_ clojure-mode-syntax-table)))
           (setq-local inf-clojure-repl-type repl-type)
+          (setq-local inf-clojure--startup-command cmd)
           (hack-dir-local-variables-non-file-buffer))))
     ;; update the default comint buffer and switch to it
     (setq inf-clojure-buffer (get-buffer repl-buffer-name))
@@ -871,9 +901,6 @@ prevent showing the startup message."
 
 (defvar-local inf-clojure-socket-callback nil
   "Used to transfer state between the socket process buffer & REPL buffer.")
-
-(defvar-local inf-clojure-socket-buffer nil
-  "Used to kill the associated socket buffer when its REPL buffer is killed.")
 
 (defun inf-clojure-socket-filter (process output)
   "A filter that gets triggered each time the socket receives new OUTPUT.
