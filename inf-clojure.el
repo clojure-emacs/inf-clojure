@@ -803,7 +803,7 @@ The name is simply the final segment of the path."
                                          "basilisp.edn"     ; Basilisp (Python)
                                          "squint.edn"       ; Squint
                                          )))
-    (when-let ((project (project-current)))
+    (when-let* ((project (project-current)))
       (project-root project))))
 
 (defvar clojure-ts-mode-syntax-table)
