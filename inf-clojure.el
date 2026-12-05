@@ -641,13 +641,8 @@ If `comint-use-prompt-regexp' is nil (the default), \\[comint-insert-input] on
    allowing you to edit it before sending it.  When not used on old input, or if
    `comint-use-prompt-regexp' is non-nil, \\[comint-insert-input] behaves
    according to its global binding.
-\\[backward-delete-char-untabify] converts tabs to spaces as it moves back.
-\\[clojure-indent-line] indents for Clojure; with argument, shifts rest
-    of expression rigidly with the current line.
-\\[indent-sexp] does \\[clojure-indent-line] on each line starting within
-  following expression.  Paragraphs are separated only by blank lines.
-  Semicolons start comments.  If you accidentally suspend your process,
-  use \\[comint-continue-subjob] to continue it."
+If you accidentally suspend your process, use \\[comint-continue-subjob]
+to continue it."
   (setq-local comint-input-sender 'inf-clojure--send-string)
   (setq-local comint-prompt-regexp inf-clojure-comint-prompt-regexp)
   (setq-local mode-line-process '(":%s"))
