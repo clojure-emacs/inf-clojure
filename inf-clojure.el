@@ -458,12 +458,17 @@ The following commands are available:
 \\{inf-clojure-minor-mode-map}"
   :lighter inf-clojure-mode-line
   :keymap inf-clojure-minor-mode-map
-  (setq-local comint-input-sender 'inf-clojure--send-string)
-  (when inf-clojure-enable-eldoc
-    (inf-clojure-eldoc-setup))
-  (make-local-variable 'completion-at-point-functions)
-  (add-to-list 'completion-at-point-functions
-               #'inf-clojure-completion-at-point))
+  (if inf-clojure-minor-mode
+      (progn
+        (when inf-clojure-enable-eldoc
+          (inf-clojure-eldoc-setup))
+        (add-hook 'completion-at-point-functions
+                  #'inf-clojure-completion-at-point nil t))
+    ;; `inf-clojure-mode' installs the same functions for the REPL buffer.
+    (unless (derived-mode-p 'inf-clojure-mode)
+      (remove-hook 'eldoc-documentation-functions #'inf-clojure-eldoc t)
+      (remove-hook 'completion-at-point-functions
+                   #'inf-clojure-completion-at-point t))))
 
 (defun inf-clojure--endpoint-p (x)
   "Return non-nil if and only if X is a valid endpoint.

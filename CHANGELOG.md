@@ -14,6 +14,7 @@
 - [#227](https://github.com/clojure-emacs/inf-clojure/pull/227): Fix `completion-at-point` signaling an error in Clojure buffers when no REPL is running.
 - [#229](https://github.com/clojure-emacs/inf-clojure/pull/229): Fix `inf-clojure-eval-buffer` removing the buffer's narrowing.
 - [#229](https://github.com/clojure-emacs/inf-clojure/pull/229): Fix eval commands stripping trailing whitespace inside multi-line string literals.
+- [#229](https://github.com/clojure-emacs/inf-clojure/pull/229): Fix `inf-clojure-minor-mode` leaving its completion and eldoc functions in place when turned off, and hiding completion functions added globally later.
 
 ## 3.4.0 (2026-02-27)
 
