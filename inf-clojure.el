@@ -1062,10 +1062,9 @@ Prefix argument AND-GO means switch to the Clojure buffer afterwards."
   "Send the current buffer to the inferior Clojure process.
 Prefix argument AND-GO means switch to the Clojure buffer afterwards."
   (interactive "P")
-  (save-excursion
+  (save-restriction
     (widen)
-    (let ((case-fold-search t))
-      (inf-clojure-eval-region (point-min) (point-max) and-go))))
+    (inf-clojure-eval-region (point-min) (point-max) and-go)))
 
 (defun inf-clojure-eval-last-sexp (&optional and-go)
   "Send the previous sexp to the inferior Clojure process.
