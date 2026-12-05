@@ -274,7 +274,7 @@ If you want to add a new REPL type, just do something like:
 
 ``` emacs-lisp
 (add-to-list 'inf-clojure-repl-features
-             (cons new-repl-type '((doc . "(myrepl/doc-command %s")
+             (cons new-repl-type '((doc . "(myrepl/doc-command %s)")
                                    (source . "...")
                                    ...)))
 ```
@@ -543,12 +543,13 @@ Inf-clojure is intentionally quite simple and just sends commands to a
 REPL on your behalf to provide features. In order to do this
 inf-clojure needs to know the REPL type so it can format the correct
 calls (e.g. `(clojure.repl/doc ...)` vs `(cljs.repl/doc ...)`), so
-it's important that the REPL type is set correctly. This REPL type
-exists in the process buffer (REPL) and the source buffers as a cache.
-If you have problems, run `M-x inf-clojure-set-repl-type` from the
-source buffer to set the REPL type in both buffers. To see how simple
-inf-clojure is, look at `inf-clojure-repl-features` to see how things
-are laid out.
+it's important that the REPL type is set correctly. The REPL type is
+stored in the REPL buffer as `inf-clojure-repl-type` and shown in the
+mode line of your source buffers. If it's wrong, set
+`inf-clojure-custom-repl-type` before starting the REPL, or fix it in a
+running one with `(setq-local inf-clojure-repl-type 'clojure)` in the
+REPL buffer. To see how simple inf-clojure is, look at
+`inf-clojure-repl-features` to see how things are laid out.
 
 ### REPL not responsive in Windows OS (Leiningen)
 
