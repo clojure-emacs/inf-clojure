@@ -13,6 +13,7 @@
 - [#227](https://github.com/clojure-emacs/inf-clojure/pull/227): Fix eldoc and completion swallowing the result of an evaluation that is still running; they now wait until the REPL is idle.
 - [#227](https://github.com/clojure-emacs/inf-clojure/pull/227): Fix `completion-at-point` signaling an error in Clojure buffers when no REPL is running.
 - [#229](https://github.com/clojure-emacs/inf-clojure/pull/229): Fix `inf-clojure-eval-buffer` removing the buffer's narrowing.
+- [#229](https://github.com/clojure-emacs/inf-clojure/pull/229): Fix eval commands stripping trailing whitespace inside multi-line string literals.
 
 ## 3.4.0 (2026-02-27)
 

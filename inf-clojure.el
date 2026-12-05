@@ -986,26 +986,20 @@ So we replace all newlines between top level forms but not inside
 of forms."
   (condition-case nil
       (with-temp-buffer
-        (progn
-          ;; Activate preferred major mode.
-          (funcall (car (inf-clojure--get-preferred-major-modes)))
-          (insert str)
-          (whitespace-cleanup)
-          (goto-char (point-min))
-          (while (not (eobp))
-            (while (looking-at "\n")
-              (delete-char 1))
-            ;; NOTE: There is no special API for that in
-            ;; `clojure-ts-mode', so probably for now lets keep this
-            ;; `clojure-mode' function.
-            (unless (eobp)
-              (clojure-forward-logical-sexp))
-            (unless (eobp)
-              (forward-char)
-              ;; Remove an empty line at the end of the buffer.
-              (when (eobp)
-                (delete-char -1))))
-          (buffer-substring-no-properties (point-min) (point-max))))
+        ;; Activate preferred major mode.
+        (funcall (car (inf-clojure--get-preferred-major-modes)))
+        (insert (string-trim str))
+        (goto-char (point-min))
+        (while (not (eobp))
+          ;; NOTE: There is no special API for that in
+          ;; `clojure-ts-mode', so probably for now lets keep this
+          ;; `clojure-mode' function.
+          (clojure-forward-logical-sexp)
+          ;; Point is between toplevel forms here, so this can't touch
+          ;; whitespace that is part of a string.
+          (when (looking-at "[ \t]*\n[ \t\n]*")
+            (replace-match "\n")))
+        (buffer-substring-no-properties (point-min) (point-max)))
     (scan-error str)))
 
 (defun inf-clojure--wrap-for-ns (code)
@@ -1015,7 +1009,9 @@ detected in the current buffer, wrap CODE in a `binding' form that
 sets `*ns*' to that namespace.  Otherwise return CODE unchanged."
   (let ((ns (when inf-clojure-eval-ns-aware (inf-clojure--find-ns))))
     (if ns
-        (format "(binding [*ns* (find-ns '%s)] (eval '(do %s)))" ns code)
+        ;; The newline keeps a trailing comment in CODE from swallowing
+        ;; the closing parens.
+        (format "(binding [*ns* (find-ns '%s)] (eval '(do %s\n)))" ns code)
       code)))
 
 (defun inf-clojure-eval-region (start end &optional and-go)
