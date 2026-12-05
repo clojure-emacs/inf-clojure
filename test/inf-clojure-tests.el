@@ -173,6 +173,38 @@ is a string\")
     (expect (inf-clojure--forms-without-newlines "(def a 1)\n  \n\t\n(def b 2)")
             :to-equal "(def a 1)\n(def b 2)")))
 
+(describe "inf-clojure-minor-mode"
+  (it "adds its completion and eldoc functions buffer-locally"
+    (with-temp-buffer
+      (inf-clojure-minor-mode 1)
+      (expect (memq #'inf-clojure-completion-at-point completion-at-point-functions)
+              :to-be-truthy)
+      (expect (memq #'inf-clojure-eldoc eldoc-documentation-functions)
+              :to-be-truthy)
+      ;; functions added to the global hook later must still run
+      (expect (memq t completion-at-point-functions) :to-be-truthy)
+      (expect (memq #'inf-clojure-completion-at-point
+                    (default-value 'completion-at-point-functions))
+              :to-be nil)))
+  (it "removes them again when turned off"
+    (with-temp-buffer
+      (inf-clojure-minor-mode 1)
+      (inf-clojure-minor-mode -1)
+      (expect (memq #'inf-clojure-completion-at-point completion-at-point-functions)
+              :to-be nil)
+      (expect (memq #'inf-clojure-eldoc eldoc-documentation-functions)
+              :to-be nil)))
+  (it "leaves the REPL buffer's own functions in place when turned off there"
+    (with-temp-buffer
+      (let ((inf-clojure-auto-mode nil))
+        (inf-clojure-mode))
+      (inf-clojure-minor-mode 1)
+      (inf-clojure-minor-mode -1)
+      (expect (memq #'inf-clojure-completion-at-point completion-at-point-functions)
+              :to-be-truthy)
+      (expect (memq #'inf-clojure-eldoc eldoc-documentation-functions)
+              :to-be-truthy))))
+
 (describe "inf-clojure--update-feature"
   (it "updates new forms correctly"
     (let ((inf-clojure-repl-features (inf-clojure--update-feature 'cljs 'doc "new doc")))
