@@ -5,6 +5,7 @@
 ### Changes
 
 - [#228](https://github.com/clojure-emacs/inf-clojure/pull/228): Drop support for `boot` (abandonware).
+- [#231](https://github.com/clojure-emacs/inf-clojure/pull/231): `inf-clojure-restart` reuses the REPL's startup command, type and directory instead of asking for the command again (use a prefix argument to be asked).
 
 ### Bugs fixed
 

@@ -278,6 +278,85 @@ is a string\")
     (expect (inf-clojure--get-feature 'joker 'source nil)
             :to-throw)))
 
+;; The spies stand in for the process handling.
+(describe "inf-clojure-restart"
+  :var (started-with-type started-in)
+  (before-each
+    (setq started-with-type nil started-in nil)
+    (spy-on 'inf-clojure-quit)
+    ;; Like `inf-clojure', the stand-ins return the name of a buffer.
+    (spy-on 'call-interactively :and-call-fake (lambda (&rest _) (buffer-name)))
+    (spy-on 'inf-clojure :and-call-fake
+            (lambda (&rest _)
+              (setq started-with-type inf-clojure-custom-repl-type
+                    started-in default-directory)
+              (buffer-name))))
+  (it "starts the REPL again with the same command, type and directory"
+    ;; The old buffer isn't really killed here, so its name stays taken.
+    (spy-on 'rename-buffer)
+    (with-temp-buffer
+      (setq-local inf-clojure--startup-command "clojure -M:dev"
+                  inf-clojure-repl-type 'cljs
+                  default-directory "/some/project/")
+      (let ((repl (current-buffer)))
+        (with-temp-buffer
+          (inf-clojure-restart repl)))
+      (expect 'inf-clojure-quit :to-have-been-called)
+      (expect 'inf-clojure :to-have-been-called-with "clojure -M:dev")
+      (expect started-with-type :to-be 'cljs)
+      (expect started-in :to-equal "/some/project/")
+      (expect 'call-interactively :not :to-have-been-called)))
+  (it "asks for the command with a prefix argument"
+    (with-temp-buffer
+      (setq-local inf-clojure--startup-command "clojure")
+      (let ((current-prefix-arg '(4)))
+        (inf-clojure-restart (current-buffer)))
+      (expect 'inf-clojure :not :to-have-been-called)
+      (expect 'call-interactively :to-have-been-called-with #'inf-clojure)))
+  (it "asks for the command when it isn't known"
+    (with-temp-buffer
+      (inf-clojure-restart (current-buffer))
+      (expect 'call-interactively :to-have-been-called-with #'inf-clojure)))
+  (it "asks for the command when the REPL owns its socket server"
+    (with-temp-buffer
+      (setq-local inf-clojure--startup-command '("localhost" . 5555)
+                  inf-clojure-socket-buffer (current-buffer))
+      (inf-clojure-restart (current-buffer))
+      (expect 'inf-clojure :not :to-have-been-called)
+      (expect 'call-interactively :to-have-been-called-with #'inf-clojure))))
+
+(describe "restarting a live REPL"
+  :var (repl other)
+  (before-each
+    (spy-on 'pop-to-buffer)
+    (spy-on 'pop-to-buffer-same-window)
+    (let ((inf-clojure-custom-repl-type 'cljs)
+          (inf-clojure-custom-repl-name nil))
+      (setq repl (get-buffer (inf-clojure "cat")))
+      (with-current-buffer repl (rename-buffer "*my-repl*"))
+      (setq other (get-buffer (inf-clojure "cat")))))
+  (after-each
+    (let ((kill-buffer-query-functions nil))
+      (dolist (buffer (list other "*my-repl*"))
+        (when (get-buffer buffer)
+          (kill-buffer buffer)))))
+  (it "records the command the REPL was started with"
+    (expect (buffer-local-value 'inf-clojure--startup-command repl)
+            :to-equal "cat"))
+  (it "brings a renamed REPL back under its name and leaves others alone"
+    (let ((other-name (buffer-name other))
+          (inf-clojure-custom-repl-type nil)
+          (kill-buffer-query-functions nil))
+      (with-current-buffer repl
+        (inf-clojure-restart repl))
+      (expect (buffer-live-p repl) :to-be nil)
+      (expect (buffer-name other) :to-equal other-name)
+      (with-current-buffer "*my-repl*"
+        (expect (process-live-p (get-buffer-process (current-buffer)))
+                :to-be-truthy)
+        (expect inf-clojure--startup-command :to-equal "cat")
+        (expect inf-clojure-repl-type :to-be 'cljs)))))
+
 (describe "inf-clojure--project-name"
   (it "extracts the final path segment"
     (expect (inf-clojure--project-name "/home/user/projects/my-app")
