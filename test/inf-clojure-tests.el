@@ -278,15 +278,6 @@ is a string\")
     (expect (inf-clojure--get-feature 'joker 'source nil)
             :to-throw)))
 
-(describe "inf-clojure--endpoint-p"
-  (it "returns non-nil for a valid host/port cons"
-    (expect (inf-clojure--endpoint-p '("localhost" . 5555)) :to-be-truthy))
-  (it "returns nil for non-endpoints"
-    (expect (inf-clojure--endpoint-p nil) :to-be nil)
-    (expect (inf-clojure--endpoint-p "localhost:5555") :to-be nil)
-    (expect (inf-clojure--endpoint-p '(5555 . "localhost")) :to-be nil)
-    (expect (inf-clojure--endpoint-p '("localhost" . "5555")) :to-be nil)))
-
 (describe "inf-clojure--project-name"
   (it "extracts the final path segment"
     (expect (inf-clojure--project-name "/home/user/projects/my-app")

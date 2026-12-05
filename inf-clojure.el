@@ -471,16 +471,6 @@ The following commands are available:
       (remove-hook 'completion-at-point-functions
                    #'inf-clojure-completion-at-point t))))
 
-(defun inf-clojure--endpoint-p (x)
-  "Return non-nil if and only if X is a valid endpoint.
-
-A valid endpoint consists of a host and port
-number (e.g. (\"localhost\" . 5555))."
-  (and
-   (listp x)
-   (stringp (car x))
-   (numberp (cdr x))))
-
 (defcustom inf-clojure-custom-startup
    nil
    "Form to be used to start `inf-clojure'.
@@ -1045,7 +1035,6 @@ current defun else return the string."
   (save-excursion
     (end-of-defun)
     (let ((end (point))
-          (case-fold-search t)
           (func (if bounds #'cons #'buffer-substring-no-properties)))
       (beginning-of-defun-raw)
       (funcall func (point) end))))
@@ -1388,20 +1377,6 @@ readable sexp only."
   (inf-clojure--some
    (when response
      (ignore-errors (read response)))))
-
-(defun inf-clojure--process-response-match-p (match-p proc form)
-  "Eval MATCH-P on the response of sending to PROC the input FORM.
-Note that this function will add a \n to the end of the string
-for evaluation, therefore FORM should not include it."
-  (let ((response (inf-clojure--process-response form proc)))
-    (when response (funcall match-p response))))
-
-(defun inf-clojure--some-response-p (proc form)
-  "Return non-nil iff PROC's response after evaluating FORM is not nil."
-  (inf-clojure--process-response-match-p
-   (lambda (string)
-     (not (inf-clojure--nil-string-match-p (string-trim string))))
-   proc form))
 
 ;;;; Commands
 ;;;; ========
