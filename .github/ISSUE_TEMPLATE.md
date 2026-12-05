@@ -23,9 +23,9 @@ a problem will expedite its solution.*
 
 *E.g. 1.4.0*
 
-### Lein/Boot version
+### Lein version
 
-*E.g. Lein 2.6.1* (skip this when you didn't use Lein or Boot to start a REPL)
+*E.g. Lein 2.6.1* (skip this when you didn't use Lein to start a REPL)
 
 ### Emacs version
 
