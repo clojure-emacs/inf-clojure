@@ -164,11 +164,12 @@ either `setq-local` or an entry in `.dir-locals.el`.")
 MULTIPLE PROCESS SUPPORT
 ===========================================================================
 To run multiple Clojure processes, you start the first up
-with \\[inf-clojure].  It will be in a buffer named *inf-clojure*.
-Rename this buffer with \\[rename-buffer].  You may now start up a new
-process with another \\[inf-clojure].  It will be in a new buffer,
-named *inf-clojure*.  You can switch between the different process
-buffers with \\[switch-to-buffer].
+with \\[inf-clojure].  It will be in a buffer named after the
+project, e.g. *inf-clojure my-app* (or just *inf-clojure* outside of
+a project).  Rename this buffer with \\[rename-buffer].  You may now
+start up a new process with another \\[inf-clojure].  It will be in a
+new buffer with the original name.  You can switch between the
+different process buffers with \\[switch-to-buffer].
 
 Commands that send text from source buffers to Clojure processes --
 like `inf-clojure-eval-defun' or `inf-clojure-show-arglists' -- have to choose a
@@ -521,12 +522,10 @@ Used by `inf-clojure--busy-p' to tell whether the REPL has answered yet.")
 
 (defun inf-clojure--send-string (proc string)
   "A custom `comint-input-sender` / `comint-send-string`.
-It performs the required side effects on every send for PROC and
-STRING (for example set the buffer local REPL type).  It should
-always be preferred over `comint-send-string`.  It delegates to
-`comint-simple-send` so it always appends a newline at the end of
-the string for evaluation.  Refer to `comint-simple-send` for
-customizations."
+It sends STRING to PROC with exactly one trailing newline, logs it
+when `inf-clojure-log-activity' is on, and records where the REPL
+was at that point (see `inf-clojure--busy-p').  It should always be
+preferred over `comint-send-string'."
   (let ((sanitized (inf-clojure--sanitize-command string)))
     (inf-clojure--log-string sanitized "----CMD->")
     (unless (string-empty-p sanitized)
