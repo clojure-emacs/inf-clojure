@@ -159,6 +159,20 @@ is a string\")
        (expect 'inf-clojure-eval-region :to-have-been-called-with 1 21 nil)
        (expect (buffer-narrowed-p) :to-be-truthy)))))
 
+(describe "inf-clojure--forms-without-newlines whitespace handling"
+  (it "leaves whitespace inside string literals alone"
+    (expect (inf-clojure--forms-without-newlines "(def s \"a  \n\tb\")")
+            :to-equal "(def s \"a  \n\tb\")"))
+  (it "leaves a string that directly follows another form alone"
+    (expect (inf-clojure--forms-without-newlines "(foo)\"  x\"\n")
+            :to-equal "(foo)\"  x\""))
+  (it "keeps adjacent forms intact"
+    (expect (inf-clojure--forms-without-newlines "(def x 1)(def y 2)")
+            :to-equal "(def x 1)(def y 2)"))
+  (it "removes blank lines that contain only whitespace"
+    (expect (inf-clojure--forms-without-newlines "(def a 1)\n  \n\t\n(def b 2)")
+            :to-equal "(def a 1)\n(def b 2)")))
+
 (describe "inf-clojure--update-feature"
   (it "updates new forms correctly"
     (let ((inf-clojure-repl-features (inf-clojure--update-feature 'cljs 'doc "new doc")))
@@ -422,7 +436,15 @@ is a string\")
        ((a (insert "(ns myapp)\n(+ 1 2)")))
        (with-current-buffer a
          (expect (inf-clojure--wrap-for-ns "(+ 1 2)")
-                 :to-equal "(binding [*ns* (find-ns 'myapp)] (eval '(do (+ 1 2))))")))))
+                 :to-equal "(binding [*ns* (find-ns 'myapp)] (eval '(do (+ 1 2)\n)))")))))
+  (it "keeps a trailing comment from swallowing the closing parens"
+    (let ((inf-clojure-eval-ns-aware t))
+      (ict-with-assess-buffers
+       ((a (insert "(ns myapp)\n(+ 1 2) ; add")))
+       (with-current-buffer a
+         (expect (inf-clojure--wrap-for-ns
+                  (inf-clojure--forms-without-newlines "(+ 1 2) ; add"))
+                 :to-equal "(binding [*ns* (find-ns 'myapp)] (eval '(do (+ 1 2) ; add\n)))")))))
   (it "returns code unchanged when no namespace is detected"
     (let ((inf-clojure-eval-ns-aware t))
       (ict-with-assess-buffers
