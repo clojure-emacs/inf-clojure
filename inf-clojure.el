@@ -164,11 +164,12 @@ either `setq-local` or an entry in `.dir-locals.el`.")
 MULTIPLE PROCESS SUPPORT
 ===========================================================================
 To run multiple Clojure processes, you start the first up
-with \\[inf-clojure].  It will be in a buffer named *inf-clojure*.
-Rename this buffer with \\[rename-buffer].  You may now start up a new
-process with another \\[inf-clojure].  It will be in a new buffer,
-named *inf-clojure*.  You can switch between the different process
-buffers with \\[switch-to-buffer].
+with \\[inf-clojure].  It will be in a buffer named after the
+project, e.g. *inf-clojure my-app* (or just *inf-clojure* outside of
+a project).  Rename this buffer with \\[rename-buffer].  You may now
+start up a new process with another \\[inf-clojure].  It will be in a
+new buffer with the original name.  You can switch between the
+different process buffers with \\[switch-to-buffer].
 
 Commands that send text from source buffers to Clojure processes --
 like `inf-clojure-eval-defun' or `inf-clojure-show-arglists' -- have to choose a
@@ -458,12 +459,17 @@ The following commands are available:
 \\{inf-clojure-minor-mode-map}"
   :lighter inf-clojure-mode-line
   :keymap inf-clojure-minor-mode-map
-  (setq-local comint-input-sender 'inf-clojure--send-string)
-  (when inf-clojure-enable-eldoc
-    (inf-clojure-eldoc-setup))
-  (make-local-variable 'completion-at-point-functions)
-  (add-to-list 'completion-at-point-functions
-               #'inf-clojure-completion-at-point))
+  (if inf-clojure-minor-mode
+      (progn
+        (when inf-clojure-enable-eldoc
+          (inf-clojure-eldoc-setup))
+        (add-hook 'completion-at-point-functions
+                  #'inf-clojure-completion-at-point nil t))
+    ;; `inf-clojure-mode' installs the same functions for the REPL buffer.
+    (unless (derived-mode-p 'inf-clojure-mode)
+      (remove-hook 'eldoc-documentation-functions #'inf-clojure-eldoc t)
+      (remove-hook 'completion-at-point-functions
+                   #'inf-clojure-completion-at-point t))))
 
 (defun inf-clojure--endpoint-p (x)
   "Return non-nil if and only if X is a valid endpoint.
@@ -516,12 +522,10 @@ Used by `inf-clojure--busy-p' to tell whether the REPL has answered yet.")
 
 (defun inf-clojure--send-string (proc string)
   "A custom `comint-input-sender` / `comint-send-string`.
-It performs the required side effects on every send for PROC and
-STRING (for example set the buffer local REPL type).  It should
-always be preferred over `comint-send-string`.  It delegates to
-`comint-simple-send` so it always appends a newline at the end of
-the string for evaluation.  Refer to `comint-simple-send` for
-customizations."
+It sends STRING to PROC with exactly one trailing newline, logs it
+when `inf-clojure-log-activity' is on, and records where the REPL
+was at that point (see `inf-clojure--busy-p').  It should always be
+preferred over `comint-send-string'."
   (let ((sanitized (inf-clojure--sanitize-command string)))
     (inf-clojure--log-string sanitized "----CMD->")
     (unless (string-empty-p sanitized)
@@ -803,7 +807,7 @@ The name is simply the final segment of the path."
                                          "basilisp.edn"     ; Basilisp (Python)
                                          "squint.edn"       ; Squint
                                          )))
-    (when-let ((project (project-current)))
+    (when-let* ((project (project-current)))
       (project-root project))))
 
 (defvar clojure-ts-mode-syntax-table)
@@ -986,26 +990,20 @@ So we replace all newlines between top level forms but not inside
 of forms."
   (condition-case nil
       (with-temp-buffer
-        (progn
-          ;; Activate preferred major mode.
-          (funcall (car (inf-clojure--get-preferred-major-modes)))
-          (insert str)
-          (whitespace-cleanup)
-          (goto-char (point-min))
-          (while (not (eobp))
-            (while (looking-at "\n")
-              (delete-char 1))
-            ;; NOTE: There is no special API for that in
-            ;; `clojure-ts-mode', so probably for now lets keep this
-            ;; `clojure-mode' function.
-            (unless (eobp)
-              (clojure-forward-logical-sexp))
-            (unless (eobp)
-              (forward-char)
-              ;; Remove an empty line at the end of the buffer.
-              (when (eobp)
-                (delete-char -1))))
-          (buffer-substring-no-properties (point-min) (point-max))))
+        ;; Activate preferred major mode.
+        (funcall (car (inf-clojure--get-preferred-major-modes)))
+        (insert (string-trim str))
+        (goto-char (point-min))
+        (while (not (eobp))
+          ;; NOTE: There is no special API for that in
+          ;; `clojure-ts-mode', so probably for now lets keep this
+          ;; `clojure-mode' function.
+          (clojure-forward-logical-sexp)
+          ;; Point is between toplevel forms here, so this can't touch
+          ;; whitespace that is part of a string.
+          (when (looking-at "[ \t]*\n[ \t\n]*")
+            (replace-match "\n")))
+        (buffer-substring-no-properties (point-min) (point-max)))
     (scan-error str)))
 
 (defun inf-clojure--wrap-for-ns (code)
@@ -1015,7 +1013,9 @@ detected in the current buffer, wrap CODE in a `binding' form that
 sets `*ns*' to that namespace.  Otherwise return CODE unchanged."
   (let ((ns (when inf-clojure-eval-ns-aware (inf-clojure--find-ns))))
     (if ns
-        (format "(binding [*ns* (find-ns '%s)] (eval '(do %s)))" ns code)
+        ;; The newline keeps a trailing comment in CODE from swallowing
+        ;; the closing parens.
+        (format "(binding [*ns* (find-ns '%s)] (eval '(do %s\n)))" ns code)
       code)))
 
 (defun inf-clojure-eval-region (start end &optional and-go)
@@ -1062,10 +1062,9 @@ Prefix argument AND-GO means switch to the Clojure buffer afterwards."
   "Send the current buffer to the inferior Clojure process.
 Prefix argument AND-GO means switch to the Clojure buffer afterwards."
   (interactive "P")
-  (save-excursion
+  (save-restriction
     (widen)
-    (let ((case-fold-search t))
-      (inf-clojure-eval-region (point-min) (point-max) and-go))))
+    (inf-clojure-eval-region (point-min) (point-max) and-go)))
 
 (defun inf-clojure-eval-last-sexp (&optional and-go)
   "Send the previous sexp to the inferior Clojure process.

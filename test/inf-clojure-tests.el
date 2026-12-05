@@ -148,6 +148,63 @@ is a string\")
 (defn bar [])")))
 
 
+(describe "inf-clojure-eval-buffer"
+  (it "sends the whole buffer and keeps the narrowing"
+    (ict-with-assess-buffers
+     ((a (insert "(def a 1)\n(def b 2)\n")))
+     (with-current-buffer a
+       (spy-on 'inf-clojure-eval-region)
+       (narrow-to-region 1 10)
+       (inf-clojure-eval-buffer)
+       (expect 'inf-clojure-eval-region :to-have-been-called-with 1 21 nil)
+       (expect (buffer-narrowed-p) :to-be-truthy)))))
+
+(describe "inf-clojure--forms-without-newlines whitespace handling"
+  (it "leaves whitespace inside string literals alone"
+    (expect (inf-clojure--forms-without-newlines "(def s \"a  \n\tb\")")
+            :to-equal "(def s \"a  \n\tb\")"))
+  (it "leaves a string that directly follows another form alone"
+    (expect (inf-clojure--forms-without-newlines "(foo)\"  x\"\n")
+            :to-equal "(foo)\"  x\""))
+  (it "keeps adjacent forms intact"
+    (expect (inf-clojure--forms-without-newlines "(def x 1)(def y 2)")
+            :to-equal "(def x 1)(def y 2)"))
+  (it "removes blank lines that contain only whitespace"
+    (expect (inf-clojure--forms-without-newlines "(def a 1)\n  \n\t\n(def b 2)")
+            :to-equal "(def a 1)\n(def b 2)")))
+
+(describe "inf-clojure-minor-mode"
+  (it "adds its completion and eldoc functions buffer-locally"
+    (with-temp-buffer
+      (inf-clojure-minor-mode 1)
+      (expect (memq #'inf-clojure-completion-at-point completion-at-point-functions)
+              :to-be-truthy)
+      (expect (memq #'inf-clojure-eldoc eldoc-documentation-functions)
+              :to-be-truthy)
+      ;; functions added to the global hook later must still run
+      (expect (memq t completion-at-point-functions) :to-be-truthy)
+      (expect (memq #'inf-clojure-completion-at-point
+                    (default-value 'completion-at-point-functions))
+              :to-be nil)))
+  (it "removes them again when turned off"
+    (with-temp-buffer
+      (inf-clojure-minor-mode 1)
+      (inf-clojure-minor-mode -1)
+      (expect (memq #'inf-clojure-completion-at-point completion-at-point-functions)
+              :to-be nil)
+      (expect (memq #'inf-clojure-eldoc eldoc-documentation-functions)
+              :to-be nil)))
+  (it "leaves the REPL buffer's own functions in place when turned off there"
+    (with-temp-buffer
+      (let ((inf-clojure-auto-mode nil))
+        (inf-clojure-mode))
+      (inf-clojure-minor-mode 1)
+      (inf-clojure-minor-mode -1)
+      (expect (memq #'inf-clojure-completion-at-point completion-at-point-functions)
+              :to-be-truthy)
+      (expect (memq #'inf-clojure-eldoc eldoc-documentation-functions)
+              :to-be-truthy))))
+
 (describe "inf-clojure--update-feature"
   (it "updates new forms correctly"
     (let ((inf-clojure-repl-features (inf-clojure--update-feature 'cljs 'doc "new doc")))
@@ -411,7 +468,15 @@ is a string\")
        ((a (insert "(ns myapp)\n(+ 1 2)")))
        (with-current-buffer a
          (expect (inf-clojure--wrap-for-ns "(+ 1 2)")
-                 :to-equal "(binding [*ns* (find-ns 'myapp)] (eval '(do (+ 1 2))))")))))
+                 :to-equal "(binding [*ns* (find-ns 'myapp)] (eval '(do (+ 1 2)\n)))")))))
+  (it "keeps a trailing comment from swallowing the closing parens"
+    (let ((inf-clojure-eval-ns-aware t))
+      (ict-with-assess-buffers
+       ((a (insert "(ns myapp)\n(+ 1 2) ; add")))
+       (with-current-buffer a
+         (expect (inf-clojure--wrap-for-ns
+                  (inf-clojure--forms-without-newlines "(+ 1 2) ; add"))
+                 :to-equal "(binding [*ns* (find-ns 'myapp)] (eval '(do (+ 1 2) ; add\n)))")))))
   (it "returns code unchanged when no namespace is detected"
     (let ((inf-clojure-eval-ns-aware t))
       (ict-with-assess-buffers
