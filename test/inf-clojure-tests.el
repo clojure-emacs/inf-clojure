@@ -148,6 +148,17 @@ is a string\")
 (defn bar [])")))
 
 
+(describe "inf-clojure-eval-buffer"
+  (it "sends the whole buffer and keeps the narrowing"
+    (ict-with-assess-buffers
+     ((a (insert "(def a 1)\n(def b 2)\n")))
+     (with-current-buffer a
+       (spy-on 'inf-clojure-eval-region)
+       (narrow-to-region 1 10)
+       (inf-clojure-eval-buffer)
+       (expect 'inf-clojure-eval-region :to-have-been-called-with 1 21 nil)
+       (expect (buffer-narrowed-p) :to-be-truthy)))))
+
 (describe "inf-clojure--update-feature"
   (it "updates new forms correctly"
     (let ((inf-clojure-repl-features (inf-clojure--update-feature 'cljs 'doc "new doc")))
