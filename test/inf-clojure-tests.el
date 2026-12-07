@@ -112,6 +112,9 @@
   (it "trims newline at the right of a command"
     (expect (inf-clojure--sanitize-command "(doc println)\n\n\n\n") :to-equal "(doc println)\n"))
 
+  (it "removes the last trailing newline if requested"
+	(expect (inf-clojure--sanitize-command "(doc println)\n\n\n\n" t) :to-equal "(doc println)"))
+
   (it "returns empty string when the command is empty"
     (expect (inf-clojure--sanitize-command "   ") :to-equal ""))
 
