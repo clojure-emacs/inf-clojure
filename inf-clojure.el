@@ -508,7 +508,7 @@ sanitized command is empty."
   (let ((sanitized (string-trim-right command)))
     (if (string-blank-p sanitized)
         ""
-      (concat sanitized "\n"))))
+      sanitized)))
 
 (defvar-local inf-clojure--last-send-marker nil
   "Where the process mark was when code was last sent for evaluation.
@@ -522,7 +522,7 @@ always be preferred over `comint-send-string`.  It delegates to
 `comint-simple-send` so it always appends a newline at the end of
 the string for evaluation.  Refer to `comint-simple-send` for
 customizations."
-  (let ((sanitized (inf-clojure--sanitize-command string)))
+  (let ((sanitized (concat (inf-clojure--sanitize-command string) "\n")))
     (inf-clojure--log-string sanitized "----CMD->")
     (unless (string-empty-p sanitized)
       (with-current-buffer (process-buffer proc)
