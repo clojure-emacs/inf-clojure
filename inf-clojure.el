@@ -500,15 +500,17 @@ Should be a symbol that is a key in `inf-clojure-repl-features'."
 (defvar inf-clojure-custom-repl-name nil
   "A string to be used as the repl buffer name.")
 
-(defun inf-clojure--sanitize-command (command)
+(defun inf-clojure--sanitize-command (command &optional inhibit-trailing-newline)
   "Sanitize COMMAND for sending it to a process.
-An example of things that this function does is to add a final
-newline at the end of the form.  Return an empty string if the
-sanitized command is empty."
+Also adds a final newline at the end of the form unless inhibited via
+the INHIBIT-TRAILING-NEWLINE.  Return an empty string if the sanitized
+command is empty."
   (let ((sanitized (string-trim-right command)))
     (if (string-blank-p sanitized)
         ""
-      (concat sanitized "\n"))))
+      (if inhibit-trailing-newline
+          sanitized
+          (concat sanitized "\n")))))
 
 (defvar-local inf-clojure--last-send-marker nil
   "Where the process mark was when code was last sent for evaluation.
@@ -1328,7 +1330,7 @@ output from and including the `inf-clojure-prompt`.
 Return nil without sending anything if PROCESS is still busy with an
 earlier evaluation, and also if it doesn't answer in time."
   (let ((redirect-buffer-name inf-clojure--redirect-buffer-name)
-        (sanitized-command (inf-clojure--sanitize-command command)))
+        (sanitized-command (inf-clojure--sanitize-command command t)))
     (when (and (not (string-empty-p sanitized-command))
                (not (inf-clojure--busy-p process)))
       (inf-clojure--log-string command "----CMD->")
