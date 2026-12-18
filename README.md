@@ -572,6 +572,23 @@ directory and add this line to that file:
 jline.terminal=unsupported
 ```
 
+### REPL hangs after sending a long line of code
+
+By default the REPL runs in a pseudo-terminal, and terminals limit the
+length of an input line (1024 bytes on macOS, 4096 on Linux). Send the
+REPL a longer line, typically one with a big string literal, and it
+stops responding. You can talk to the REPL over a pipe instead, which
+has no such limit:
+
+```emacs-lisp
+(setq inf-clojure-process-connection-type 'pipe)
+```
+
+Some REPLs behave a bit differently when they aren't connected to a
+terminal, so this isn't the default (the default is to follow Emacs's
+`process-connection-type`). Socket REPLs aren't affected by
+the limit at all.
+
 ### Log process activity
 
 Standard Emacs debugging turns out to be difficult when an asynchronous process is involved. In this case try to enable logging:

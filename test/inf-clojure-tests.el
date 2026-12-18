@@ -168,6 +168,40 @@
       (spy-on 'process-buffer :and-return-value buffer)
       (expect (inf-clojure-socket-filter 'proc "user=> ") :not :to-throw))))
 
+(describe "inf-clojure-process-connection-type"
+  :var (repl)
+  (before-each
+    (setq repl nil)
+    (spy-on 'pop-to-buffer))
+  (after-each
+    (when (buffer-live-p repl)
+      (let ((kill-buffer-query-functions nil))
+        (kill-buffer repl))))
+  (it "starts the REPL on a pipe when asked to"
+    (let ((inf-clojure-buffer nil)
+          (inf-clojure-custom-repl-type 'clojure)
+          (inf-clojure-custom-repl-name "pipe-repl")
+          (process-connection-type t)
+          (inf-clojure-process-connection-type 'pipe))
+      (setq repl (get-buffer (inf-clojure "cat")))
+      (expect (process-tty-name (get-buffer-process repl)) :to-be nil)))
+  (it "starts the REPL on a pty when asked to"
+    (assume (not (eq system-type 'windows-nt)) "No ptys on Windows")
+    (let ((inf-clojure-buffer nil)
+          (inf-clojure-custom-repl-type 'clojure)
+          (inf-clojure-custom-repl-name "pty-repl")
+          (process-connection-type nil)
+          (inf-clojure-process-connection-type 'pty))
+      (setq repl (get-buffer (inf-clojure "cat")))
+      (expect (process-tty-name (get-buffer-process repl)) :to-be-truthy)))
+  (it "goes with `process-connection-type' by default"
+    (let ((inf-clojure-buffer nil)
+          (inf-clojure-custom-repl-type 'clojure)
+          (inf-clojure-custom-repl-name "default-repl")
+          (process-connection-type nil))
+      (setq repl (get-buffer (inf-clojure "cat")))
+      (expect (process-tty-name (get-buffer-process repl)) :to-be nil))))
+
 (describe "inf-clojure--forms-without-newlines"
   (it "removes newlines between toplevel forms"
     (expect (inf-clojure--forms-without-newlines

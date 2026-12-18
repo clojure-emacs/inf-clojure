@@ -2,6 +2,10 @@
 
 ## master (unreleased)
 
+### New features
+
+- [#40](https://github.com/clojure-emacs/inf-clojure/issues/40): Add `inf-clojure-process-connection-type`, which lets you run the REPL over a pipe to get around the terminal's limit on the length of an input line (longer lines hang the REPL).
+
 ### Changes
 
 - [#228](https://github.com/clojure-emacs/inf-clojure/pull/228): Drop support for `boot` (abandonware).
