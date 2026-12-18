@@ -80,7 +80,7 @@ jobs:
 
   test-macos-emacs-latest:
     macos:
-      xcode: "16.2.0"
+      xcode: "16.4.0"
     steps:
       - macos-setup
       - test
