@@ -443,6 +443,23 @@ is a string\")
             :to-equal "\\\\a\\\"b")))
 
 (describe "inf-clojure--process-response"
+  (it "strips ANSI escape sequences from the response"
+    (with-temp-buffer
+      (let ((repl-buffer (current-buffer)))
+        (spy-on 'process-buffer :and-return-value repl-buffer)
+        (spy-on 'inf-clojure--busy-p :and-return-value nil)
+        (spy-on 'comint-redirect-send-command-to-process
+                :and-call-fake
+                (lambda (&rest _)
+                  (with-current-buffer repl-buffer
+                    (setq-local comint-redirect-completed t))
+                  (with-current-buffer inf-clojure--redirect-buffer-name
+                    (insert "\e[32m([x] [x y])\e[0m\n\e["))))
+        (expect (inf-clojure--process-response "(arglists)" 'proc "(" ")")
+                :to-equal "([x] [x y])")
+        ;; A cut off escape sequence mustn't eat into the next response.
+        (expect (inf-clojure--process-response "(arglists)" 'proc "(" ")")
+                :to-equal "([x] [x y])"))))
   (it "gives the output back to the REPL when the process doesn't answer"
     (with-temp-buffer
       (let ((repl-buffer (current-buffer)))
