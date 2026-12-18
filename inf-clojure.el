@@ -525,6 +525,17 @@ preferred over `comint-send-string'."
           (setq inf-clojure--last-send-marker (copy-marker (process-mark proc))))))
     (comint-send-string proc sanitized)))
 
+(defun inf-clojure--input-sender (proc string)
+  "Send STRING, the input typed at the REPL prompt, to PROC.
+That's the `comint-input-sender' of the REPL buffer.  Unlike
+`inf-clojure--send-string' it sends an empty line when there's no
+input, as the REPL answers that with a fresh prompt, like it does in
+a terminal."
+  (if (and (string-blank-p string)
+           (not comint-input-sender-no-newline))
+      (comint-send-string proc "\n")
+    (inf-clojure--send-string proc string)))
+
 (defcustom inf-clojure-prompt "^[^=> \n]+=> *"
   "Regexp to recognize prompts in the Inferior Clojure mode."
   :type 'regexp)
@@ -643,7 +654,7 @@ If `comint-use-prompt-regexp' is nil (the default), \\[comint-insert-input] on
    according to its global binding.
 If you accidentally suspend your process, use \\[comint-continue-subjob]
 to continue it."
-  (setq-local comint-input-sender 'inf-clojure--send-string)
+  (setq-local comint-input-sender #'inf-clojure--input-sender)
   (setq-local comint-prompt-regexp inf-clojure-comint-prompt-regexp)
   (setq-local mode-line-process '(":%s"))
   ;; NOTE: Using Tree-sitter based syntax highlighting in comint
