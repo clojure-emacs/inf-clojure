@@ -11,6 +11,7 @@
 
 - [#216](https://github.com/clojure-emacs/inf-clojure/issues/216): Fix pressing `RET` on an empty line in the REPL not giving you a fresh prompt.
 - [#91](https://github.com/clojure-emacs/inf-clojure/issues/91): Strip ANSI escape sequences from the REPL's answers to eldoc, arglists and completion queries.
+- [#232](https://github.com/clojure-emacs/inf-clojure/pull/232): Fix `inf-clojure-socket-repl` trying to connect again whenever the socket server printed another prompt.
 - [#227](https://github.com/clojure-emacs/inf-clojure/pull/227): Fix every REPL command erroring out in REPLs started via `lein repl`.
 - [#227](https://github.com/clojure-emacs/inf-clojure/pull/227): Fix eldoc flooding the REPL with reader errors when the symbol at point is incomplete (e.g. `str/`).
 - [#227](https://github.com/clojure-emacs/inf-clojure/pull/227): Fix eldoc and completion swallowing the result of an evaluation that is still running; they now wait until the REPL is idle.
