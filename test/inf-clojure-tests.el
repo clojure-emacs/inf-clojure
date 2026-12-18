@@ -118,6 +118,38 @@
   (it "only removes whitespace at the end of the command - fix 152"
     (expect (inf-clojure--sanitize-command "1   5") :to-equal "1   5\n")))
 
+(describe "inf-clojure--send-string"
+  (before-each
+    (spy-on 'comint-send-string)
+    (spy-on 'process-mark :and-call-fake (lambda (_) (point-max-marker))))
+  (it "sends the code with a single trailing newline"
+    (with-temp-buffer
+      (spy-on 'process-buffer :and-return-value (current-buffer))
+      (inf-clojure--send-string 'proc "(+ 1 2)\n\n")
+      (expect 'comint-send-string :to-have-been-called-with 'proc "(+ 1 2)\n")))
+  (it "doesn't count blank code as an evaluation"
+    (with-temp-buffer
+      (spy-on 'process-buffer :and-return-value (current-buffer))
+      (inf-clojure--send-string 'proc "  ")
+      (expect 'comint-send-string :to-have-been-called-with 'proc "")
+      (expect inf-clojure--last-send-marker :to-be nil))))
+
+(describe "inf-clojure--input-sender"
+  (before-each
+    (spy-on 'comint-send-string)
+    (spy-on 'inf-clojure--send-string))
+  (it "sends an empty line for blank input, so the REPL prints a prompt"
+    (inf-clojure--input-sender 'proc "")
+    (expect 'comint-send-string :to-have-been-called-with 'proc "\n")
+    (expect 'inf-clojure--send-string :not :to-have-been-called))
+  (it "leaves the empty line out when comint is about to send EOF"
+    (let ((comint-input-sender-no-newline t))
+      (inf-clojure--input-sender 'proc ""))
+    (expect 'comint-send-string :not :to-have-been-called))
+  (it "sends everything else like code from a source buffer"
+    (inf-clojure--input-sender 'proc "(+ 1 2)")
+    (expect 'inf-clojure--send-string :to-have-been-called-with 'proc "(+ 1 2)")))
+
 (describe "inf-clojure--forms-without-newlines"
   (it "removes newlines between toplevel forms"
     (expect (inf-clojure--forms-without-newlines
