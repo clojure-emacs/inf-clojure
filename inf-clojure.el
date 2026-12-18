@@ -1365,7 +1365,10 @@ earlier evaluation, and also if it doesn't answer in time."
           ;; Collect the output
           (with-current-buffer redirect-buffer-name
             (goto-char (point-min))
-            (let ((buffer-string (buffer-substring-no-properties (point-min) (point-max))))
+            ;; Some REPLs color their output even when asked nicely not to.
+            (let ((buffer-string (let ((ansi-color-context nil))
+                                   (ansi-color-filter-apply
+                                    (buffer-substring-no-properties (point-min) (point-max))))))
               (pcase-let ((`(,beg-pos ,end-pos ,prompt-pos)
                            (inf-clojure--string-boundaries buffer-string inf-clojure-prompt beg-regexp end-regexp)))
                 (inf-clojure--log-string buffer-string "<-RES----")
