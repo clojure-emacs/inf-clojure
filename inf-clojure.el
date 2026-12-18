@@ -557,6 +557,22 @@ This should usually be a combination of `inf-clojure-prompt' and
   :safe #'booleanp
   :package-version '(inf-clojure . "2.0.0"))
 
+(defcustom inf-clojure-process-connection-type nil
+  "How Emacs talks to a REPL started by `inf-clojure'.
+The default is to go with `process-connection-type', which normally
+means a pty.  With a pty the REPL believes it runs in a terminal.
+Terminals limit the length of an input line though (to 1024 bytes on
+macOS and 4096 on Linux), and a REPL that gets sent a longer line of
+code hangs.  A pipe has no such limit, but some REPLs behave
+differently or buffer their output when they aren't connected to a
+terminal.
+
+This has no effect on socket REPL connections."
+  :type '(choice (const :tag "Whatever `process-connection-type' says" nil)
+                 (const :tag "Pseudo-terminal" pty)
+                 (const :tag "Pipe" pipe))
+  :package-version '(inf-clojure . "3.5.0"))
+
 (defcustom inf-clojure-auto-mode t
   "Automatically enable `inf-clojure-minor-mode'.
 All buffers in `clojure-mode' will automatically be in
@@ -885,8 +901,13 @@ process buffer for a list of commands.)"
                            (inf-clojure--prompt-repl-type))))
         (unless suppress-message
           (message "Starting Clojure REPL via `%s'..." cmd))
-        (with-current-buffer (apply #'make-comint
-                                    process-buffer-name (car cmdlist) nil (cdr cmdlist))
+        (with-current-buffer (let ((process-connection-type
+                                    (pcase inf-clojure-process-connection-type
+                                      ('pty t)
+                                      ('pipe nil)
+                                      (_ process-connection-type))))
+                               (apply #'make-comint
+                                      process-buffer-name (car cmdlist) nil (cdr cmdlist)))
           (inf-clojure-mode)
           (set-syntax-table (pcase (car (inf-clojure--get-preferred-major-modes))
                               ('clojure-ts-mode clojure-ts-mode-syntax-table)
