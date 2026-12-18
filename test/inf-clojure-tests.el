@@ -150,6 +150,24 @@
     (inf-clojure--input-sender 'proc "(+ 1 2)")
     (expect 'inf-clojure--send-string :to-have-been-called-with 'proc "(+ 1 2)")))
 
+(describe "inf-clojure-socket-filter"
+  (it "runs the connect callback for the first prompt only"
+    (with-temp-buffer
+      (let ((calls 0))
+        (spy-on 'process-buffer :and-return-value (current-buffer))
+        (setq-local inf-clojure-socket-callback (lambda () (setq calls (1+ calls))))
+        (inf-clojure-socket-filter 'proc "Starting...\n")
+        (expect calls :to-equal 0)
+        (inf-clojure-socket-filter 'proc "user=> ")
+        (inf-clojure-socket-filter 'proc "user=> ")
+        (expect calls :to-equal 1)
+        (expect (buffer-string) :to-equal "Starting...\nuser=> user=> "))))
+  (it "copes with the server buffer being gone"
+    (let ((buffer (generate-new-buffer "gone")))
+      (kill-buffer buffer)
+      (spy-on 'process-buffer :and-return-value buffer)
+      (expect (inf-clojure-socket-filter 'proc "user=> ") :not :to-throw))))
+
 (describe "inf-clojure--forms-without-newlines"
   (it "removes newlines between toplevel forms"
     (expect (inf-clojure--forms-without-newlines

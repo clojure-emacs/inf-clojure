@@ -928,12 +928,13 @@ OUTPUT is the latest data received from the process"
   (let ((server-buffer (process-buffer process)))
     (when (buffer-live-p server-buffer)
       (with-current-buffer server-buffer
-        (insert output)))
-    (let ((prompt-displayed (string-match inf-clojure-prompt output)))
-      (when prompt-displayed
-	(with-current-buffer server-buffer
-	  (when inf-clojure-socket-callback
-	    (funcall inf-clojure-socket-callback)))))))
+        (insert output)
+        (when-let* (((string-match-p inf-clojure-prompt output))
+                    (callback inf-clojure-socket-callback))
+          ;; The server may well print more prompts later on, but
+          ;; there's only one REPL to connect.
+          (setq inf-clojure-socket-callback nil)
+          (funcall callback))))))
 
 (defun inf-clojure-socket-repl-sentinel (process _event)
   "Ensures socket REPLs are cleaned up when the REPL buffer is closed.
