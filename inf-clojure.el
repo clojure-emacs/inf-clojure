@@ -506,7 +506,7 @@ command is empty."
         ""
       (if inhibit-trailing-newline
           sanitized
-          (concat sanitized "\n")))))
+        (concat sanitized "\n")))))
 
 (defvar-local inf-clojure--last-send-marker nil
   "Where the process mark was when code was last sent for evaluation.
