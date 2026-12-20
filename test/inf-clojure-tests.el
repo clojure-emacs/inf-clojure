@@ -197,13 +197,22 @@
           (inf-clojure-process-connection-type 'pty))
       (setq repl (get-buffer (inf-clojure "cat")))
       (expect (process-tty-name (get-buffer-process repl)) :to-be-truthy)))
-  (it "goes with `process-connection-type' by default"
+  (it "starts the REPL on a pipe by default"
     (let ((inf-clojure-buffer nil)
           (inf-clojure-custom-repl-type 'clojure)
           (inf-clojure-custom-repl-name "default-repl")
-          (process-connection-type nil))
+          (process-connection-type t))
       (setq repl (get-buffer (inf-clojure "cat")))
-      (expect (process-tty-name (get-buffer-process repl)) :to-be nil))))
+      (expect (process-tty-name (get-buffer-process repl)) :to-be nil)))
+  (it "goes with `process-connection-type' when set to nil"
+    (assume (not (eq system-type 'windows-nt)) "No ptys on Windows")
+    (let ((inf-clojure-buffer nil)
+          (inf-clojure-custom-repl-type 'clojure)
+          (inf-clojure-custom-repl-name "emacs-default-repl")
+          (process-connection-type t)
+          (inf-clojure-process-connection-type nil))
+      (setq repl (get-buffer (inf-clojure "cat")))
+      (expect (process-tty-name (get-buffer-process repl)) :to-be-truthy))))
 
 (describe "inf-clojure--forms-without-newlines"
   (it "removes newlines between toplevel forms"

@@ -234,6 +234,40 @@ There are two important configuration variables here:
 If these are set and you wish to prevent inf-clojure from using them,
 use a prefix arg when invoking `inf-clojure` (`C-u M-x inf-clojure`).
 
+### Pipes and pseudo-terminals
+
+Emacs can talk to a subprocess in two ways: over a pipe or over a
+pseudo-terminal (pty). `inf-clojure` runs the REPL over a pipe by
+default, and `inf-clojure-process-connection-type` controls that:
+
+```emacs-lisp
+;; the default
+(setq inf-clojure-process-connection-type 'pipe)
+
+;; make the REPL believe it runs in a terminal
+(setq inf-clojure-process-connection-type 'pty)
+
+;; do whatever Emacs's `process-connection-type' says
+(setq inf-clojure-process-connection-type nil)
+```
+
+Like the other options it can be set per project in `.dir-locals.el`.
+
+The reason for the default is that terminals limit the length of an
+input line (1024 bytes on macOS, 4096 on Linux) and a pty has the same
+limit. Send the REPL a longer line, typically one with a big string
+literal in it, and it stops responding for good. A pipe has no such
+limit.
+
+The price is that the REPL can tell it isn't connected to a terminal.
+Some programs buffer their output or don't print a prompt when that's
+the case. If your REPL starts but shows nothing, or shows results
+late, switch to `pty`.
+
+The REPLs started by `clojure` and `lein repl` are known to work fine
+over a pipe. Socket REPLs use a network connection, so none of this
+applies to them.
+
 ### Namespace-aware Evaluation
 
 By default, eval commands (`C-x C-e`, `C-M-x`, `C-c C-r`, etc.) send code
@@ -572,22 +606,23 @@ directory and add this line to that file:
 jline.terminal=unsupported
 ```
 
-### REPL hangs after sending a long line of code
+### REPL shows no prompt or prints its output late
 
-By default the REPL runs in a pseudo-terminal, and terminals limit the
-length of an input line (1024 bytes on macOS, 4096 on Linux). Send the
-REPL a longer line, typically one with a big string literal, and it
-stops responding. You can talk to the REPL over a pipe instead, which
-has no such limit:
+Some REPLs behave differently when they aren't connected to a
+terminal, and `inf-clojure` runs them over a pipe by default. Try a
+pseudo-terminal instead:
 
 ```emacs-lisp
-(setq inf-clojure-process-connection-type 'pipe)
+(setq inf-clojure-process-connection-type 'pty)
 ```
 
-Some REPLs behave a bit differently when they aren't connected to a
-terminal, so this isn't the default (the default is to follow Emacs's
-`process-connection-type`). Socket REPLs aren't affected by
-the limit at all.
+### REPL hangs after sending a long line of code
+
+That's what happens when the REPL runs in a pseudo-terminal and gets a
+line that's longer than the terminal allows. Check that
+`inf-clojure-process-connection-type` is `pipe` (the default). See
+[Pipes and pseudo-terminals](#pipes-and-pseudo-terminals) for the
+details.
 
 ### Log process activity
 
