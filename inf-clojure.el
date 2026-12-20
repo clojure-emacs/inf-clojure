@@ -559,20 +559,23 @@ This should usually be a combination of `inf-clojure-prompt' and
   :safe #'booleanp
   :package-version '(inf-clojure . "2.0.0"))
 
-(defcustom inf-clojure-process-connection-type nil
+(defcustom inf-clojure-process-connection-type 'pipe
   "How Emacs talks to a REPL started by `inf-clojure'.
-The default is to go with `process-connection-type', which normally
-means a pty.  With a pty the REPL believes it runs in a terminal.
-Terminals limit the length of an input line though (to 1024 bytes on
-macOS and 4096 on Linux), and a REPL that gets sent a longer line of
-code hangs.  A pipe has no such limit, but some REPLs behave
-differently or buffer their output when they aren't connected to a
-terminal.
+The default is a pipe.  The alternative is a pty, which makes the
+REPL believe it runs in a terminal.  Terminals limit the length of an
+input line though (to 1024 bytes on macOS and 4096 on Linux), and a
+REPL that gets sent a longer line of code hangs for good.
+
+Switch to a pty if your REPL misbehaves without a terminal: some
+programs hold back their output or don't print a prompt when they
+are connected to a pipe.
+
+The value nil means to follow `process-connection-type'.
 
 This has no effect on socket REPL connections."
-  :type '(choice (const :tag "Whatever `process-connection-type' says" nil)
+  :type '(choice (const :tag "Pipe" pipe)
                  (const :tag "Pseudo-terminal" pty)
-                 (const :tag "Pipe" pipe))
+                 (const :tag "Whatever `process-connection-type' says" nil))
   :package-version '(inf-clojure . "3.5.0"))
 
 (defcustom inf-clojure-auto-mode t
