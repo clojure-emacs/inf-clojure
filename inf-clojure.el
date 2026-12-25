@@ -1501,7 +1501,8 @@ prefix argument PROMPT-FOR-NS, it prompts for a namespace name."
 EXPR can be either a regular expression or a stringable thing."
   (interactive (inf-clojure-symprompt "Var apropos" (inf-clojure-symbol-at-point)))
   (let* ((proc (inf-clojure-proc))
-         (apropos-form (inf-clojure-get-feature proc 'apropos)))
+         (apropos-form (inf-clojure-get-feature proc 'apropos))
+         (expr (inf-clojure--escape-string (format "%s" expr))))
     (inf-clojure--send-string proc (format apropos-form expr))))
 
 (defun inf-clojure-macroexpand (&optional macro-1)
