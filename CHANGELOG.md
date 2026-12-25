@@ -4,6 +4,7 @@
 
 ### Changes
 
+- [candid82/joker#196](https://github.com/candid82/joker/issues/196): Enable `apropos` and `ns-vars` for Joker REPLs.
 - [#40](https://github.com/clojure-emacs/inf-clojure/issues/40): Run the REPL over a pipe instead of a pty by default, as long lines of code hang a REPL that's connected to a pty (set the new `inf-clojure-process-connection-type` to `pty` to get the old behaviour back).
 - [#228](https://github.com/clojure-emacs/inf-clojure/pull/228): Drop support for `boot` (abandonware).
 - [#231](https://github.com/clojure-emacs/inf-clojure/pull/231): `inf-clojure-restart` reuses the REPL's startup command, type and directory instead of asking for the command again (use a prefix argument to be asked).
